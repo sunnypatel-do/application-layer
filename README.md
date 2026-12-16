@@ -29,7 +29,7 @@ Indexing takes five minutes or longer, so prepare in advance.
 5. **Deploy the app** (two options):
    - *Quick local run:* `pip install -r requirements.txt`, then
      `MODEL_ACCESS_KEY=... KNOWLEDGE_BASE_ID=... python app.py` and open http://localhost:8080.
-   - *On DigitalOcean App Platform:* push this folder to GitHub, edit `github.repo` in `.do/app.yaml`, run `doctl apps create --spec .do/app.yaml`, then set `MODEL_ACCESS_KEY` and `KNOWLEDGE_BASE_ID` under the app's environment variables. The app serves a health check at `/health`.
+   - *On DigitalOcean App Platform:* push this folder to GitHub, edit `github.repo` in `.do/app.yaml`, run `doctl apps create --spec .do/app.yaml`, then set `MODEL_ACCESS_KEY` and `KNOWLEDGE_BASE_ID` under the app's environment variables. If you create the app in the control panel instead, set the Run Command to `gunicorn --worker-tmp-dir /dev/shm --bind 0.0.0.0:8080 --workers 2 --timeout 90 app:app`. The app serves a health check at `/health`.
 6. **Do a dry run** with the three sample questions and keep the app URL handy.
 
 ## Live session script (about 20 minutes)
@@ -60,6 +60,9 @@ Indexing takes five minutes or longer, so prepare in advance.
 ## Troubleshooting
 
 - **Answer ignores the documents:** check the knowledge base finished indexing, and test the same question in the Retrieve tab.
+- **App Platform: "No application module specified" / health check fails on port 8080:** App Platform does not read a Procfile for Python. Its auto-detected run command is bare `gunicorn`, which exits immediately. In the app, open the web component > Settings > Commands > Run Command > Edit, and enter:
+  `gunicorn --worker-tmp-dir /dev/shm --bind 0.0.0.0:8080 --workers 2 --timeout 90 app:app`
+  Also confirm HTTP port is `8080`, and that `requirements.txt` and `app.py` are at the **root** of the repo (not inside a subfolder), then redeploy. (DigitalOcean also requires `--worker-tmp-dir /dev/shm` for gunicorn.)
 - **502 "Upstream error":** the message shows the API response. Usually a wrong or expired key, an unavailable model ID, or the provider's terms not yet accepted in the control panel.
 - **No sources shown:** the model chose not to call retrieval. Ask a more specific question or make the system prompt stricter.
 
@@ -72,4 +75,5 @@ Delete resources after the session so nothing keeps billing: destroy the app, de
 - `app.py`: Flask backend, both modes
 - `static/index.html`: chat UI
 - `sample-docs/`: documents to upload to the knowledge base
+- `Procfile`: the same start command, for reference
 - `.do/app.yaml`: App Platform spec

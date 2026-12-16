@@ -1,3 +1,10 @@
-flask>=3.0
-requests>=2.31
-gunicorn>=22.0
+# Gunicorn reads this file automatically from the working directory.
+# It makes a bare `gunicorn` command work, even if App Platform drops the
+# "app:app" argument from the run command.
+import os
+
+wsgi_app = "app:app"
+bind = f"0.0.0.0:{os.getenv('PORT', '8080')}"
+workers = 2
+timeout = 90
+worker_tmp_dir = "/dev/shm"

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application Layer in AI — RAG Demo</title>
+<style>
+  :root { --blue:#0061EB; --ink:#10223d; --muted:#5b6b82; --bg:#f4f7fb; --card:#fff; --line:#dbe3ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--blue); color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; opacity:.85; font-size:14px; }
+  main { max-width:860px; margin:24px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=text] { flex:1; min-width:240px; padding:12px; border:1px solid var(--line); border-radius:8px; font-size:15px; }
+  button { background:var(--blue); color:#fff; border:0; border-radius:8px; padding:12px 18px; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  button.ghost { background:#eaf1fe; color:var(--blue); padding:8px 12px; font-size:13px; }
+  .switch { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); }
+  .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .on { background:#dff5e6; color:#14663a; } .off { background:#fdeaea; color:#9b1c1c; }
+  .answer { white-space:pre-wrap; line-height:1.55; margin:10px 0 0; }
+  .sources { margin-top:12px; font-size:13px; color:var(--muted); }
+  .sources code { background:#eef2f8; padding:2px 6px; border-radius:6px; }
+  .err { color:#9b1c1c; }
+  .hint { font-size:13px; color:var(--muted); margin:0 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Application Layer in AI — RAG chatbot</h1>
+  <p>Same model, same question. Toggle the knowledge base and watch the answer change.</p>
+</header>
+<main>
+  <div class="card">
+    <p class="hint">Try a question:</p>
+    <div class="row" style="margin-bottom:12px">
+      <button class="ghost" data-q="When does the Northwind AI Club meet?">When does the club meet?</button>
+      <button class="ghost" data-q="Who is the club's faculty advisor and how do I join?">Advisor &amp; joining</button>
+      <button class="ghost" data-q="What is the application layer in an AI system?">What is the application layer?</button>
+    </div>
+    <form id="f" class="row">
+      <input type="text" id="q" placeholder="Ask something…" autocomplete="off" required>
+      <button id="go" type="submit">Ask</button>
+    </form>
+    <div class="switch" style="margin-top:12px">
+      <input type="checkbox" id="rag" checked>
+      <label for="rag">Use knowledge base (RAG)</label>
+    </div>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+const f = document.getElementById('f'), q = document.getElementById('q'),
+      go = document.getElementById('go'), out = document.getElementById('out'),
+      rag = document.getElementById('rag');
+
+document.querySelectorAll('[data-q]').forEach(b =>
+  b.addEventListener('click', () => { q.value = b.dataset.q; q.focus(); }));
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  go.disabled = true; go.textContent = 'Thinking…';
+  const useRag = rag.checked;
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ question: q.value, use_rag: useRag })
+    });
+    const d = await r.json();
+    const card = document.createElement('div'); card.className = 'card';
+    if (!r.ok) {
+      card.innerHTML = `<span class="err">${esc(d.error || 'Something went wrong')}</span>`;
+    } else {
+      const badge = useRag ? '<span class="badge on">Knowledge base ON</span>'
+                           : '<span class="badge off">Knowledge base OFF</span>';
+      const src = (d.sources && d.sources.length)
+        ? `<div class="sources">Sources: ${d.sources.map(s => `<code>${esc(s)}</code>`).join(' ')}</div>`
+        : (useRag ? '<div class="sources">No sources were retrieved.</div>' : '');
+      card.innerHTML = `${badge} <strong>${esc(q.value)}</strong><p class="answer">${esc(d.answer)}</p>${src}`;
+    }
+    out.prepend(card);
+  } catch (err) {
+    out.insertAdjacentHTML('afterbegin', `<div class="card err">${esc(String(err))}</div>`);
+  } finally {
+    go.disabled = false; go.textContent = 'Ask';
+  }
+});
+</script>
+</body>
+</html>
